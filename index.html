@@ -157,7 +157,7 @@ function setDino(i){
  };
  if(cache.has(file)){place(cache.get(file));return}
  $('tip').textContent='Loading '+name+'…';
- new GLTFLoader().load('models/'+file+'.glb',
+ new GLTFLoader().load('models/'+file+'.glb?v=rig2',
    g=>{cache.set(file,g);place(g)},
    undefined,
    ()=>{if(token===loadToken)$('tip').textContent=name+' failed to load — placeholder shown'});
