@@ -11,12 +11,14 @@ Velociraptor, Triceratops, Stegosaurus, Spinosaurus, Parasaurolophus,
 Brachiosaurus, Ankylosaurus, Allosaurus, Tyrannosaurus.
 
 Models lazy-load per selected species (only the dinosaur you pick downloads),
-with a procedural placeholder shown while it streams in. The free Mint models are
-static single meshes (no skeleton), so idle/run motion is whole-body: bob,
-breathing, sway, and a gentle turn while picking. The Tyrannosaurus is the
-exception: a rigged low-poly model (51 bones) converted from .blend to GLB
-with authored Walk and Idle animation clips, played via AnimationMixer and
-crossfaded between picking and running. Embedded textures were
+with a procedural placeholder shown while it streams in. Most free Mint models
+are static single meshes (no skeleton), so idle/run motion is whole-body: bob,
+breathing, sway, and a gentle turn while picking. Two species are rigged and
+played via AnimationMixer, crossfaded between picking and running with the run
+clip's speed scaled to game speed: the Velociraptor (static Mint mesh auto-rigged
+in pure Python — 24 bones, procedural Idle/Walk/Run clips) and the Tyrannosaurus
+(rigged low-poly model, 51 bones, converted from .blend to GLB with authored
+Walk and Idle clips). Embedded textures were
 downscaled from 2048² to 1024² to roughly halve each file (~0.85–1.3 MB each).
 
 ## Credits

@@ -34,7 +34,7 @@ button.on{background:#b06a2c}
 </style>
 </head>
 <body>
-<div class="panel" id="hud"><h1>Dinosaur Game — Mint Models</h1><div id="sub">Real GLB dinosaurs · T. rex is rigged with a walk cycle</div><div style="margin-top:4px"><button id="run">▶ Run</button></div></div>
+<div class="panel" id="hud"><h1>Dinosaur Game — Mint Models</h1><div id="sub">Real GLB dinosaurs · Velociraptor &amp; T. rex are rigged and animated</div><div style="margin-top:4px"><button id="run">▶ Run</button></div></div>
 <div id="selector"><div id="selbar"><span id="selname">🦕 Pick your dinosaur</span><button id="collapse" aria-label="Toggle dinosaur selector">▾ Hide</button></div><div id="btns"></div></div>
 <div class="panel" id="score"><b id="sc">0</b><span id="best">Best 0</span></div>
 <div class="panel" id="msg"><b>Wipeout!</b><span id="final"></span><br><button id="again">Run again</button> <button id="pick">Change dinosaur</button></div>
@@ -46,7 +46,7 @@ const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // name, file, model height (m in GLB), target height in game, fallback color
 const SPECIES=[
- ['Velociraptor','velociraptor',1.257,1.55,0x8a6a42],
+ ['Velociraptor','velociraptor',1.257,1.55,0x8a6a42,'rig-center'],
  ['Triceratops','triceratops',1.312,1.95,0x7d6a4c],
  ['Stegosaurus','stegosaurus',1.135,2.05,0x6a7440],
  ['Spinosaurus','spinosaurus',1.273,2.3,0x6b7560],
@@ -142,7 +142,7 @@ function setDino(i){
    const sc=th/mh;
    model.scale.setScalar(sc);
    model.rotation.y=Math.PI/2; // GLB length is +Z (head), face +X
-   model.position.y=rig?0.12*sc:th/2; // rigged T. rex origin is at the ground
+   model.position.y=rig==='rig'?0.12*sc:th/2; // T. rex origin is at the ground; rigged raptor keeps the mint center origin
    model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
    wrap.add(model);wrap.userData.model=model;wrap.userData.baseY=model.position.y;wrap.userData.sc=sc;
    if(rig&&g.animations&&g.animations.length){
@@ -248,14 +248,15 @@ renderer.setAnimationLoop(now=>{
    m.rotation.x=Math.sin(t*0.9)*0.01;
  }
  if(current&&current.userData.mixer){
-   const want=running?'Walk':'Idle',acts=current.userData.actions;
+   const acts=current.userData.actions;
+   const want=running?(acts.Run?'Run':'Walk'):'Idle';
    if(acts[want]&&current.userData.clip!==want){
      const prev=acts[current.userData.clip];
      acts[want].reset().setEffectiveWeight(1).play();
      if(prev)prev.crossFadeTo(acts[want],0.25,false);
      current.userData.clip=want;
    }
-   if(acts.Walk)acts.Walk.timeScale=running?clamp(speed/7.5,0.7,2):1;
+   ['Walk','Run'].forEach(n=>{if(acts[n])acts[n].timeScale=running?clamp(speed/7.5,0.7,2):1});
    current.userData.mixer.update(dt);
  }
  const asp=innerWidth/innerHeight,port=asp<1;
