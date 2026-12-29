@@ -34,7 +34,7 @@ button.on{background:#b06a2c}
 </style>
 </head>
 <body>
-<div class="panel" id="hud"><h1>Dinosaur Game — Mint Models</h1><div id="sub">Real GLB dinosaurs · Velociraptor &amp; T. rex are rigged and animated</div><div style="margin-top:4px"><button id="run">▶ Run</button></div></div>
+<div class="panel" id="hud"><h1>Dinosaur Game — Mint Models</h1><div id="sub">Real GLB dinosaurs · All 9 dinosaurs rigged &amp; animated · tap a dinosaur to roar</div><div style="margin-top:4px"><button id="run">▶ Run</button> <button id="roarBtn">🦖 Roar</button> <button id="soundBtn">🔊</button></div></div>
 <div id="selector"><div id="selbar"><span id="selname">🦕 Pick your dinosaur</span><button id="collapse" aria-label="Toggle dinosaur selector">▾ Hide</button></div><div id="btns"></div></div>
 <div class="panel" id="score"><b id="sc">0</b><span id="best">Best 0</span></div>
 <div class="panel" id="msg"><b>Wipeout!</b><span id="final"></span><br><button id="again">Run again</button> <button id="pick">Change dinosaur</button></div>
@@ -47,13 +47,13 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // name, file, model height (m in GLB), target height in game, fallback color
 const SPECIES=[
  ['Velociraptor','velociraptor',1.257,1.55,0x8a6a42,'rig-center'],
- ['Triceratops','triceratops',1.312,1.95,0x7d6a4c],
- ['Stegosaurus','stegosaurus',1.135,2.05,0x6a7440],
- ['Spinosaurus','spinosaurus',1.273,2.3,0x6b7560],
- ['Parasaurolophus','parasaurolophus',1.638,2.2,0xb07a3c],
- ['Brachiosaurus','brachiosaurus',1.895,3.35,0x7b8268],
- ['Ankylosaurus','ankylosaurus',1.062,1.65,0x75643f],
- ['Allosaurus','allosaurus',1.701,2.35,0x46586a],
+ ['Triceratops','triceratops',1.312,1.95,0x7d6a4c,'rig-center'],
+ ['Stegosaurus','stegosaurus',1.135,2.05,0x6a7440,'rig-center'],
+ ['Spinosaurus','spinosaurus',1.273,2.3,0x6b7560,'rig-center'],
+ ['Parasaurolophus','parasaurolophus',1.638,2.2,0xb07a3c,'rig-center'],
+ ['Brachiosaurus','brachiosaurus',1.895,3.35,0x7b8268,'rig-center'],
+ ['Ankylosaurus','ankylosaurus',1.062,1.65,0x75643f,'rig-center'],
+ ['Allosaurus','allosaurus',1.701,2.35,0x46586a,'rig-center'],
  ['Tyrannosaurus','tyrannosaurus',4.41,2.6,0x3f9e2a,'rig'],
 ];
 window.__startGame=function(THREE,GLTFLoader){
@@ -157,7 +157,7 @@ function setDino(i){
  };
  if(cache.has(file)){place(cache.get(file));return}
  $('tip').textContent='Loading '+name+'…';
- new GLTFLoader().load('models/'+file+'.glb?v=rig2',
+ new GLTFLoader().load('models/'+file+'.glb?v=rig3',
    g=>{cache.set(file,g);place(g)},
    undefined,
    ()=>{if(token===loadToken)$('tip').textContent=name+' failed to load — placeholder shown'});
@@ -182,9 +182,60 @@ function spawn(x){
  scene.add(g);obstacles.push(g);
 }
 function clearObstacles(){obstacles.forEach(o=>scene.remove(o));obstacles.length=0}
-function start(){clearObstacles();dist=0;speed=7.5;feetY=0;vy=0;spawnIn=1.6;state='run';
+
+let soundOn=localStorage.getItem('dinoRoarSound')!=='0',audioCtx=null,roaring=false;
+function roarSound(big){
+ if(!soundOn)return;
+ try{
+  audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  const t0=audioCtx.currentTime,dur=big?1.5:1.1;
+  const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),filt=audioCtx.createBiquadFilter();
+  osc.type='sawtooth';
+  osc.frequency.setValueAtTime(big?70:95,t0);
+  osc.frequency.exponentialRampToValueAtTime(big?42:58,t0+dur*0.7);
+  const lfo=audioCtx.createOscillator(),lfoG=audioCtx.createGain();
+  lfo.frequency.value=23;lfoG.gain.value=big?26:18;lfo.connect(lfoG);lfoG.connect(osc.frequency);
+  filt.type='lowpass';filt.frequency.setValueAtTime(900,t0);
+  filt.frequency.exponentialRampToValueAtTime(240,t0+dur);
+  gain.gain.setValueAtTime(0.0001,t0);
+  gain.gain.exponentialRampToValueAtTime(0.5,t0+0.12);
+  gain.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+  // breath noise
+  const nb=audioCtx.createBuffer(1,audioCtx.sampleRate*dur,audioCtx.sampleRate);
+  const nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=(Math.random()*2-1)*(1-i/nd.length);
+  const noise=audioCtx.createBufferSource();noise.buffer=nb;
+  const nf=audioCtx.createBiquadFilter();nf.type='bandpass';nf.frequency.value=500;nf.Q.value=0.7;
+  const ng=audioCtx.createGain();ng.gain.value=0.18;
+  osc.connect(filt);filt.connect(gain);gain.connect(audioCtx.destination);
+  noise.connect(nf);nf.connect(ng);ng.connect(audioCtx.destination);
+  osc.start(t0);lfo.start(t0);noise.start(t0);
+  osc.stop(t0+dur);lfo.stop(t0+dur);
+ }catch(e){}
+}
+function roar(){
+ if(!current||!current.userData.actions||roaring)return;
+ const acts=current.userData.actions;
+ if(!acts.Roar){roarSound(sel===8);return}
+ roaring=true;roarSound(sel===8||sel===7||sel===3);
+ const prev=acts[current.userData.clip];
+ const r=acts.Roar;r.reset();r.setLoop(THREE.LoopOnce);r.clampWhenFinished=true;
+ r.setEffectiveWeight(1).play();
+ if(prev&&prev!==r)prev.crossFadeTo(r,0.15,false);
+ current.userData.clip='Roar';
+ const dur=(r.getClip().duration||1.6)*1000;
+ setTimeout(()=>{roaring=false;
+   if(current&&current.userData.actions===acts){
+     const back=state==='run'?(acts.Run?'Run':'Walk'):'Idle';
+     if(acts[back]){acts[back].reset().setEffectiveWeight(1).play();r.crossFadeTo(acts[back],0.3,false);current.userData.clip=back}
+   }},dur);
+}
+$('roarBtn').onclick=roar;
+$('soundBtn').textContent=soundOn?'🔊':'🔇';
+$('soundBtn').onclick=()=>{soundOn=!soundOn;localStorage.setItem('dinoRoarSound',soundOn?'1':'0');$('soundBtn').textContent=soundOn?'🔊':'🔇';if(soundOn)roar()};
+function start(){roar();clearObstacles();dist=0;speed=7.5;feetY=0;vy=0;spawnIn=1.6;state='run';
  $('msg').style.display='none';$('tip').textContent='Space / ↑ jump · ↓ duck'}
-function gameOver(){state='over';const sc=Math.floor(dist);
+function gameOver(){state='over';roar();const sc=Math.floor(dist);
  if(sc>best){best=sc;localStorage.setItem('dinoMintBest',best);$('best').textContent='Best '+best}
  $('final').textContent=SPECIES[sel][0]+' ran '+sc+' m'+(sc>=best&&sc>0?' — new best!':'');
  $('msg').style.display='block'}
@@ -209,7 +260,7 @@ const hold=(id,down,up)=>{const el=$(id);
  ['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,up))};
 hold('jumpBtn',jump,()=>{});
 hold('duckBtn',()=>ducking=true,()=>ducking=false);
-renderer.domElement.addEventListener('pointerdown',jump);
+renderer.domElement.addEventListener('pointerdown',()=>{if(state==='pick')roar();else jump()});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 if(q.get('shot')){start();dist=128;spawn(3.2);spawn(10.5)}
 
@@ -249,7 +300,7 @@ renderer.setAnimationLoop(now=>{
  }
  if(current&&current.userData.mixer){
    const acts=current.userData.actions;
-   const want=running?(acts.Run?'Run':'Walk'):'Idle';
+   const want=roaring?'Roar':(running?(acts.Run?'Run':'Walk'):'Idle');
    if(acts[want]&&current.userData.clip!==want){
      const prev=acts[current.userData.clip];
      acts[want].reset().setEffectiveWeight(1).play();
